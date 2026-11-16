@@ -13,5 +13,6 @@ MonoBehaviour:
   m_Name: PlayerFallSettings
   m_EditorClassIdentifier: Assembly-CSharp::FallSettings
   damageMultipler: 3
-  safeFallSpeed: 7.5
+  safeFallSpeed: 7
   minFallVelocity: -0.2
+

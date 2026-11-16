@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using Movement.States;
 using UnityEngine;
 
+/// <summary>
+/// Хранит все возможные состояния перемещения игрока, обновляет и переключает их.
+/// </summary>
 public class PlayerMovementStateMachine : IStateSwitcher
 {
     private IState _curMovementState;
@@ -18,7 +21,7 @@ public class PlayerMovementStateMachine : IStateSwitcher
         _states[typeof(CrouchingState)] = crouchingState;
         _states[typeof(HangingState)] = hangingState;
         
-        SwitchState(typeof(DefaultState));
+        SwitchState(typeof(DefaultState)); // Состояние в начале игры. Потом убрать Hanging !!!
     }
     public void Tick(float deltaTime)
     {
@@ -44,6 +47,9 @@ public class PlayerMovementStateMachine : IStateSwitcher
     }
 }
 
+/// <summary>
+/// Абстрактный переключатель состояний перемещения игрока.
+/// </summary>
 public interface IStateSwitcher
 {
     public void SwitchState(Type state);

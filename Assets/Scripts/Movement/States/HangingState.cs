@@ -7,42 +7,54 @@ using UnityEngine;
 using VContainer;
 
 /// <summary>
-/// Состояние виса на зацепе. Стандартное управление заменяется на паркур.
+/// Состояние виса на зацепе. Стандартное управление заменяется на скалолазание.
 /// </summary>
 public class HangingState : IState
 {
-    private PlayerMovement defaultMovement;
     private HangingMovement hangingMovement;
     private ClimbConfig config;
     private PlayerInput input;
+    private PlayerCameraController cameraController;
+    private Rigidbody playerRb;
+    private CharacterController characterController;
 
     public HangingState(
-        PlayerMovement defaultMovement,
         HangingMovement hangingMovement,
         ClimbConfig config,
-        PlayerInput input)
+        PlayerInput input,
+        PlayerCameraController cameraController,
+        Rigidbody playerRb,
+        CharacterController characterController)
     {
-        this.defaultMovement = defaultMovement;
         this.hangingMovement = hangingMovement;
         this.config = config;
         this.input = input;
+        this.cameraController = cameraController;
+        this.playerRb = playerRb;
+        this.characterController = characterController;
     }
     public Type Tick(float deltaTime)
     {
         CheckJump();
         Swing();
-
+        cameraController.LookAround(
+            input.lookAxis,
+            hangingMovement.transform);
         return null;
     }
 
     public void Enter()
     {
-        defaultMovement.ClearVelocity();
+        cameraController.SetHangingStrategy();
+        playerRb.isKinematic = false;
+        characterController.enabled = false;
     }
 
     public void Exit()
     {
-        
+        playerRb.isKinematic = true;
+        characterController.enabled = true;
+        ResetBodyRotation();
     }
 
     private void CheckJump()
@@ -54,6 +66,12 @@ public class HangingState : IState
         //руки отцепиться должны
     }
 
+    void ResetBodyRotation()
+    {
+        PlayerCameraRotationSynchronizer.RotateBodyToCamera(
+            playerRb.transform,
+            cameraController.transform);
+    }
     private void Swing()
     {
         hangingMovement.Move(Vector3.zero);
