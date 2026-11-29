@@ -1,4 +1,6 @@
+
 using UnityEngine;
+using System;
 using System.Collections.Generic;
 
 public class FloorGenerator : MonoBehaviour
@@ -8,107 +10,259 @@ public class FloorGenerator : MonoBehaviour
     [SerializeField] private int seed = 12345;
 
     [Header("Roots")]
-    [SerializeField] private Transform slotsRoot;       
-    [SerializeField] private Transform generatedRoot;   
+    [SerializeField] private Transform slotsRoot;
+    [SerializeField] private Transform generatedRoot;
 
-    [Header("Debug")]
+    [Header("Original objects")]
     [SerializeField] private Transform[] originalRoots;
 
-    private Dictionary<GameObject, List<GameObject>> pool = new Dictionary<GameObject, List<GameObject>>();
-    private List<GameObject> activeObjects = new List<GameObject>();
+    // Пул созданных объектов.
+    private readonly Dictionary<GameObject, List<GameObject>> pool = new();
+
+    // Связь между слотом и созданным для него объектом.
+    private readonly Dictionary<SlotScript, GameObject> activeBySlot = new();
 
     [ContextMenu("Generate")]
     public void Generate()
     {
-        if (slotsRoot == null || generatedRoot == null)
-        {
-            Debug.LogError("slotsRoot или generatedRoot не назначены.");
-            return;
-        }
+        GenerateSlots(null);
+    }
 
+    [ContextMenu("Generate Floors")]
+    public void GenerateFloors()
+    {
+        GenerateSlots(SlotType.Floor);
+    }
+
+    [ContextMenu("Generate Outer Walls")]
+    public void GenerateOuterWalls()
+    {
+        GenerateSlots(SlotType.OuterWall);
+    }
+
+    [ContextMenu("Generate Inner Walls")]
+    public void GenerateInnerWalls()
+    {
+        GenerateSlots(SlotType.InnerWall);
+    }
+
+    [ContextMenu("Generate Doorways")]
+    public void GenerateDoorways()
+    {
+        GenerateSlots(SlotType.Doorway);
+    }
+
+    [ContextMenu("Generate Windows")]
+    public void GenerateWindows()
+    {
+        GenerateSlots(SlotType.Window);
+    }
+
+    private void GenerateSlots(SlotType? selectedType)
+    {
+        if (!ValidateRoots())
+            return;
+
+        // Создаём новый seed, если включён случайный режим.
         if (useRandomSeed)
         {
-            seed = Random.Range(0, 100000);
+            seed = unchecked(Environment.TickCount ^ GetEntityId().GetHashCode());
         }
-        
-        Random.InitState(seed);
-        Debug.Log($"Seed generation: {seed}");
 
-        foreach (var obj in activeObjects)
+        // Для отдельных категорий используем отдельную последовательность.
+        int operationSeed = seed;
+
+        if (selectedType.HasValue)
         {
-            if (obj != null) obj.SetActive(false);
+            operationSeed = unchecked(seed * 31 + (int)selectedType.Value);
         }
-        activeObjects.Clear();
 
-        var slots = slotsRoot.GetComponentsInChildren<SlotScript>(includeInactive: false);
-        Debug.Log($"Найдено слотов: {slots.Length}");
+        System.Random random = new System.Random(operationSeed);
+
+        string generationName = selectedType.HasValue
+            ? selectedType.Value.ToString()
+            : "Full Floor";
+
+        Debug.Log($"Начинаем генерацию: {generationName}. Seed: {seed}");
+
+        // Если генерируем весь этаж — отключаем все предыдущие объекты.
+        // Если только категорию — отключаем объекты только этой категории.
+        PreparePreviousGeneration(selectedType);
+
+        SlotScript[] slots = slotsRoot.GetComponentsInChildren<SlotScript>(
+            includeInactive: false
+        );
 
         int spawned = 0;
-        foreach (var slot in slots)
+        int skipped = 0;
+
+        foreach (SlotScript slot in slots)
         {
-            var variants = slot.Variants;
-            if (variants == null || variants.Length == 0)
+            if (slot == null)
                 continue;
 
-            int index = Random.Range(0, variants.Length);
-            var prefab = variants[index];
-            if (prefab == null)
+            // Если выбрана конкретная категория,
+            // пропускаем все остальные типы слотов.
+            if (selectedType.HasValue && slot.Type != selectedType.Value)
                 continue;
 
-            var instance = GetFromPool(prefab);
-            
-            instance.transform.position = slot.transform.position;
-            instance.transform.rotation = slot.transform.rotation;
+            if (!slot.TryGetRandomVariant(random, out GameObject prefab))
+            {
+                skipped++;
+
+                Debug.LogWarning(
+                    $"Слот {slot.name} пропущен: нет доступных вариантов.",
+                    slot
+                );
+
+                continue;
+            }
+
+            GameObject instance = GetFromPool(prefab);
+
+            if (instance == null)
+            {
+                skipped++;
+                continue;
+            }
+
+            instance.transform.SetPositionAndRotation(
+                slot.transform.position,
+                slot.transform.rotation
+            );
+
             instance.SetActive(true);
 
-            activeObjects.Add(instance);
+            activeBySlot[slot] = instance;
+
             spawned++;
         }
 
-        Debug.Log($"Walls generated: {spawned}");
+        Debug.Log(
+            $"Генерация завершена: {generationName}. " +
+            $"Активировано: {spawned}. Пропущено: {skipped}."
+        );
+    }
+
+    private void PreparePreviousGeneration(SlotType? selectedType)
+    {
+        if (!selectedType.HasValue)
+        {
+            // Полная генерация: отключаем всё.
+            foreach (GameObject obj in activeBySlot.Values)
+            {
+                if (obj != null)
+                    obj.SetActive(false);
+            }
+
+            activeBySlot.Clear();
+            return;
+        }
+
+        // Частичная генерация: отключаем только нужную категорию.
+        List<SlotScript> slotsToRemove = new List<SlotScript>();
+
+        foreach (var pair in activeBySlot)
+        {
+            SlotScript slot = pair.Key;
+            GameObject obj = pair.Value;
+
+            if (slot == null || slot.Type == selectedType.Value)
+            {
+                if (obj != null)
+                    obj.SetActive(false);
+
+                slotsToRemove.Add(slot);
+            }
+        }
+
+        foreach (SlotScript slot in slotsToRemove)
+        {
+            activeBySlot.Remove(slot);
+        }
+    }
+
+    private bool ValidateRoots()
+    {
+        if (slotsRoot == null)
+        {
+            Debug.LogError("Не назначен Slots Root.", this);
+            return false;
+        }
+
+        if (generatedRoot == null)
+        {
+            Debug.LogError("Не назначен Generated Root.", this);
+            return false;
+        }
+
+        if (slotsRoot == generatedRoot ||
+            slotsRoot.IsChildOf(generatedRoot) ||
+            generatedRoot.IsChildOf(slotsRoot))
+        {
+            Debug.LogError(
+                "Slots Root и Generated Root не должны находиться друг внутри друга.",
+                this
+            );
+
+            return false;
+        }
+
+        return true;
     }
 
     private GameObject GetFromPool(GameObject prefab)
     {
-        if (!pool.ContainsKey(prefab))
+        if (prefab == null)
+            return null;
+
+        if (!pool.TryGetValue(prefab, out List<GameObject> objects))
         {
-            pool[prefab] = new List<GameObject>();
+            objects = new List<GameObject>();
+            pool.Add(prefab, objects);
         }
 
-        foreach (var obj in pool[prefab])
+        foreach (GameObject obj in objects)
         {
             if (obj != null && !obj.activeSelf)
                 return obj;
         }
 
-        var newObj = Instantiate(prefab, generatedRoot);
-        newObj.name = prefab.name;
-        pool[prefab].Add(newObj);
-        return newObj;
-    }
+        GameObject newObject = Instantiate(prefab, generatedRoot);
+        newObject.name = prefab.name;
 
-    /* -------------- */
+        objects.Add(newObject);
+
+        return newObject;
+    }
 
     [ContextMenu("Clear Generated")]
     public void ClearGenerated()
     {
-        if (generatedRoot == null) return;
-
-        pool.Clear();
-        activeObjects.Clear();
+        if (generatedRoot == null)
+        {
+            Debug.LogWarning("Не назначен Generated Root.", this);
+            return;
+        }
 
         for (int i = generatedRoot.childCount - 1; i >= 0; i--)
         {
-            var child = generatedRoot.GetChild(i).gameObject;
-            #if UNITY_EDITOR
-                if (!Application.isPlaying)
-                    DestroyImmediate(child);
-                else
-                    Destroy(child);
-            #else
+            GameObject child = generatedRoot.GetChild(i).gameObject;
+
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+                DestroyImmediate(child);
+            else
                 Destroy(child);
-            #endif
+#else
+            Destroy(child);
+#endif
         }
+
+        pool.Clear();
+        activeBySlot.Clear();
+
+        Debug.Log("Сгенерированные объекты очищены.", this);
     }
 
     [ContextMenu("Hide Originals")]
@@ -125,9 +279,10 @@ public class FloorGenerator : MonoBehaviour
 
     private void SetOriginalsActive(bool isActive)
     {
-        if (originalRoots == null) return;
+        if (originalRoots == null)
+            return;
 
-        foreach (var root in originalRoots)
+        foreach (Transform root in originalRoots)
         {
             if (root != null)
                 root.gameObject.SetActive(isActive);

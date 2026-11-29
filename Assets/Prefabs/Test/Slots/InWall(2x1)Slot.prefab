@@ -44,6 +44,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 44d8fc663f331634f9a07cd88cc83ff8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WallSlot
+  slotType: 2
   variants:
   - {fileID: 2307804100146039822, guid: 21dd9341fd22e04458c724219a5272aa, type: 3}
   - {fileID: 7560618829040106591, guid: d31a261ad747b86498747a1cb672fe17, type: 3}

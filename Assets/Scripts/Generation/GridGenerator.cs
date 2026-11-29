@@ -61,19 +61,19 @@ public class GridGenerator : MonoBehaviour
 
                     if (!hasNorth) {
                         var w = Instantiate(wallPrefab, floorPos + new Vector3(0, 0, half), wallPrefab.transform.rotation, generatedRoot);
-                        w.transform.Rotate(new Vector3(0, 90f, 0), Space.World);
+                        w.transform.Rotate(new Vector3(0, 0, 0), Space.Self);
                     }
                     if (!hasSouth) {
                         var w = Instantiate(wallPrefab, floorPos + new Vector3(0, 0, -half), wallPrefab.transform.rotation, generatedRoot);
-                        w.transform.Rotate(new Vector3(0, 90f, 0), Space.World);
+                        w.transform.Rotate(new Vector3(0, 0, 0), Space.Self);
                     }
                     if (!hasEast) {
                         var w = Instantiate(wallPrefab, floorPos + new Vector3(half, 0, 0), wallPrefab.transform.rotation, generatedRoot);
-                        w.transform.Rotate(new Vector3(0, 90f, 0), Space.World);
+                        w.transform.Rotate(new Vector3(0, 0, 90f), Space.Self);
                     }
                     if (!hasWest) {
                         var w = Instantiate(wallPrefab, floorPos + new Vector3(-half, 0, 0), wallPrefab.transform.rotation, generatedRoot);
-                        w.transform.Rotate(new Vector3(0, 90f, 0), Space.World);
+                        w.transform.Rotate(new Vector3(0, 0, 90f), Space.Self);
                     }
                 }
             }
