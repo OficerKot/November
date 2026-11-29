@@ -1,28 +1,28 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 public class FloorGenerator : MonoBehaviour
 {
-    [Header("Roots")]
+    [Header("Generation settings")]
     [SerializeField] private bool useRandomSeed = true;
     [SerializeField] private int seed = 12345;
 
+    [Header("Roots")]
     [SerializeField] private Transform slotsRoot;       
     [SerializeField] private Transform generatedRoot;   
 
     [Header("Debug")]
     [SerializeField] private Transform[] originalRoots;
 
+    private Dictionary<GameObject, List<GameObject>> pool = new Dictionary<GameObject, List<GameObject>>();
+    private List<GameObject> activeObjects = new List<GameObject>();
+
     [ContextMenu("Generate")]
     public void Generate()
     {
-        if (slotsRoot == null)
+        if (slotsRoot == null || generatedRoot == null)
         {
-            Debug.LogError("slotsRoot isn't assigned.");
-            return;
-        }
-        if (generatedRoot == null)
-        {
-            Debug.LogError("generatedRoot isn't assigned.");
+            Debug.LogError("slotsRoot или generatedRoot не назначены.");
             return;
         }
 
@@ -32,13 +32,16 @@ public class FloorGenerator : MonoBehaviour
         }
         
         Random.InitState(seed);
-        
         Debug.Log($"Seed generation: {seed}");
 
-        ClearGenerated();
+        foreach (var obj in activeObjects)
+        {
+            if (obj != null) obj.SetActive(false);
+        }
+        activeObjects.Clear();
 
         var slots = slotsRoot.GetComponentsInChildren<SlotScript>(includeInactive: false);
-        Debug.Log($"Найдено WallSlot: {slots.Length}");
+        Debug.Log($"Найдено слотов: {slots.Length}");
 
         int spawned = 0;
         foreach (var slot in slots)
@@ -52,23 +55,47 @@ public class FloorGenerator : MonoBehaviour
             if (prefab == null)
                 continue;
 
-            var instance = Instantiate(prefab);
-            instance.name = prefab.name;
-            instance.transform.SetParent(generatedRoot, true);
+            var instance = GetFromPool(prefab);
+            
             instance.transform.position = slot.transform.position;
             instance.transform.rotation = slot.transform.rotation;
+            instance.SetActive(true);
 
+            activeObjects.Add(instance);
             spawned++;
         }
 
         Debug.Log($"Walls generated: {spawned}");
     }
 
+    private GameObject GetFromPool(GameObject prefab)
+    {
+        if (!pool.ContainsKey(prefab))
+        {
+            pool[prefab] = new List<GameObject>();
+        }
+
+        foreach (var obj in pool[prefab])
+        {
+            if (obj != null && !obj.activeSelf)
+                return obj;
+        }
+
+        var newObj = Instantiate(prefab, generatedRoot);
+        newObj.name = prefab.name;
+        pool[prefab].Add(newObj);
+        return newObj;
+    }
+
+    /* -------------- */
+
     [ContextMenu("Clear Generated")]
     public void ClearGenerated()
     {
-        if (generatedRoot == null)
-            return;
+        if (generatedRoot == null) return;
+
+        pool.Clear();
+        activeObjects.Clear();
 
         for (int i = generatedRoot.childCount - 1; i >= 0; i--)
         {
@@ -84,7 +111,7 @@ public class FloorGenerator : MonoBehaviour
         }
     }
 
-        [ContextMenu("Hide Originals")]
+    [ContextMenu("Hide Originals")]
     public void HideOriginals()
     {
         SetOriginalsActive(false);
@@ -98,8 +125,7 @@ public class FloorGenerator : MonoBehaviour
 
     private void SetOriginalsActive(bool isActive)
     {
-        if (originalRoots == null)
-            return;
+        if (originalRoots == null) return;
 
         foreach (var root in originalRoots)
         {
