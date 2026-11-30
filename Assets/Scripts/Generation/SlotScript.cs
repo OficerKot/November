@@ -16,48 +16,88 @@ public class SlotScript : MonoBehaviour
     [Header("Slot Settings")]
     [SerializeField] private SlotType slotType;
 
+    [Header("Rotation Settings")]
+    [Header("Rotation Settings")]
+    [SerializeField] private float yawOffset = 0f;
+    [SerializeField] private Transform rotationPivot;
+
     [Header("Available Variants")]
     [SerializeField] private GameObject[] variants;
 
+    [Header("Variant Weights")]
+    [SerializeField] private int[] variantWeights;
+
     public SlotType Type => slotType;
     public GameObject[] Variants => variants;
+    public float YawOffset => yawOffset;
+    public Transform RotationPivot => rotationPivot;
+    public void SetRotationPivot(Transform pivot)
+    {
+        rotationPivot = pivot;
+    }
 
-    /// <summary>
-    /// Выбирает случайный непустой вариант.
-    /// Возвращает false, если доступных вариантов нет.
-    /// </summary>
-    public bool TryGetRandomVariant(System.Random random, out GameObject prefab)
+    private int GetVariantWeight(int index)
+    {
+        // Если вес не задан, используем стандартный вес 1.
+        if (variantWeights == null ||
+            index >= variantWeights.Length)
+        {
+            return 1;
+        }
+
+        // Отрицательные значения считаем нулевыми.
+        return Mathf.Max(0, variantWeights[index]);
+    }
+
+    public bool TryGetRandomVariant(
+        System.Random random,
+        out GameObject prefab)
     {
         prefab = null;
 
-        if (random == null || variants == null || variants.Length == 0)
-            return false;
-
-        int validCount = 0;
-
-        foreach (GameObject variant in variants)
+        if (random == null ||
+            variants == null ||
+            variants.Length == 0)
         {
-            if (variant != null)
-                validCount++;
+            return false;
         }
 
-        if (validCount == 0)
-            return false;
-
-        int selectedIndex = random.Next(validCount);
+        // Считаем суммарный вес доступных вариантов.
+        double totalWeight = 0;
 
         for (int i = 0; i < variants.Length; i++)
         {
             if (variants[i] == null)
                 continue;
 
-            if (selectedIndex == 0)
+            totalWeight += GetVariantWeight(i);
+        }
+
+        // Если все варианты имеют нулевой вес,
+        // ничего не генерируем.
+        if (totalWeight <= 0)
+            return false;
+
+        // Выбираем случайное число внутри суммы весов.
+        double randomValue = random.NextDouble() * totalWeight;
+
+        for (int i = 0; i < variants.Length; i++)
+        {
+            if (variants[i] == null)
+                continue;
+
+            int weight = GetVariantWeight(i);
+
+            if (weight <= 0)
+                continue;
+
+            if (randomValue < weight)
             {
                 prefab = variants[i];
                 return true;
             }
 
-            selectedIndex--;
+            randomValue -= weight;
         }
 
         return false;
@@ -68,6 +108,41 @@ public class SlotScript : MonoBehaviour
         if (other == null)
             return;
 
-        variants = other.variants;
+        variants = other.variants != null
+            ? (GameObject[])other.variants.Clone()
+            : null;
+
+        variantWeights = other.variantWeights != null
+            ? (int[])other.variantWeights.Clone()
+            : null;
+    }
+    private void OnDrawGizmosSelected()
+    {
+        Gizmos.color = Color.cyan;
+
+        Gizmos.DrawWireSphere(
+            transform.position,
+            0.15f
+        );
+
+        Gizmos.DrawLine(
+            transform.position,
+            transform.position + Vector3.up
+        );
+
+        if (rotationPivot != null)
+        {
+            Gizmos.color = Color.yellow;
+
+            Gizmos.DrawWireSphere(
+                rotationPivot.position,
+                0.15f
+            );
+
+            Gizmos.DrawLine(
+                transform.position,
+                rotationPivot.position
+            );
+        }
     }
 }

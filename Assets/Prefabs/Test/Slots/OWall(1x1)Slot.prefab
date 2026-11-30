@@ -45,6 +45,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WallSlot
   slotType: 1
+  yawOffset: 0
   variants:
   - {fileID: 1607771248264926940, guid: 6a80e6c9ba288164f9e24afc0c7e30d7, type: 3}
   - {fileID: 4847545139860885952, guid: 505befe42fdbee64892b9b239572a20a, type: 3}
+  variantWeights: 0f00000055000000i

@@ -111,7 +111,7 @@ public class FloorGenerator : MonoBehaviour
                 skipped++;
 
                 Debug.LogWarning(
-                    $"Слот {slot.name} пропущен: нет доступных вариантов.",
+                    $"Слот {slot.name} пропущен: нет вариантов с положительным весом.",
                     slot
                 );
 
@@ -126,14 +126,50 @@ public class FloorGenerator : MonoBehaviour
                 continue;
             }
 
-            instance.transform.SetPositionAndRotation(
-                slot.transform.position,
-                slot.transform.rotation
+            // Исходная позиция слота.
+            Vector3 finalPosition = slot.transform.position;
+
+            // Дополнительный поворот вокруг вертикальной оси.
+            Quaternion rotationOffset = Quaternion.AngleAxis(
+                slot.YawOffset,
+                transform.up
             );
 
-            instance.SetActive(true);
+            // Итоговая ориентация объекта.
+            Quaternion finalRotation =
+                rotationOffset * slot.transform.rotation;
 
-            activeBySlot[slot] = instance;
+            // Если назначена отдельная точка вращения,
+            // корректируем позицию объекта.
+            if (slot.RotationPivot != null)
+            {
+                Vector3 pivotPosition = slot.RotationPivot.position;
+
+                finalPosition = pivotPosition +
+                    rotationOffset * (finalPosition - pivotPosition);
+            }
+
+            instance.transform.SetPositionAndRotation(
+                finalPosition,
+                finalRotation
+            );
+
+        // Получаем компонент связи со слотом.
+        GeneratedModule module =
+            instance.GetComponent<GeneratedModule>();
+
+        // Если компонента ещё нет — добавляем его.
+        if (module == null)
+        {
+            module = instance.AddComponent<GeneratedModule>();
+        }
+
+        // Запоминаем исходный слот.
+        module.Initialize(slot);
+
+        instance.SetActive(true);
+
+        activeBySlot[slot] = instance;
 
             spawned++;
         }
