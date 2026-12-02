@@ -111,7 +111,7 @@ public class FloorGenerator : MonoBehaviour
                 skipped++;
 
                 Debug.LogWarning(
-                    $"Слот {slot.name} пропущен: нет вариантов с положительным весом.",
+                    $"Слот {slot.name} пропущен: нет разрешённых вариантов с положительным весом.",
                     slot
                 );
 

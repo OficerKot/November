@@ -17,7 +17,6 @@ public class SlotScript : MonoBehaviour
     [SerializeField] private SlotType slotType;
 
     [Header("Rotation Settings")]
-    [Header("Rotation Settings")]
     [SerializeField] private float yawOffset = 0f;
     [SerializeField] private Transform rotationPivot;
 
@@ -26,6 +25,28 @@ public class SlotScript : MonoBehaviour
 
     [Header("Variant Weights")]
     [SerializeField] private int[] variantWeights;
+
+    [Header("Automatic Opening Rules")]
+    [SerializeField] private bool allowOpenings = true;
+
+    public bool AllowOpenings => allowOpenings;
+
+    public void SetAllowOpenings(bool value)
+    {
+        allowOpenings = value;
+    }
+
+    private bool IsVariantAllowed(GameObject prefab)
+    {
+        if (prefab == null)
+            return false;
+
+        if (allowOpenings || (slotType != SlotType.OuterWall &&
+                              slotType != SlotType.Window))
+            return true;
+
+        return !ModuleInfo.RequiresOpening(prefab);
+    }
 
     public SlotType Type => slotType;
     public GameObject[] Variants => variants;
@@ -67,7 +88,7 @@ public class SlotScript : MonoBehaviour
 
         for (int i = 0; i < variants.Length; i++)
         {
-            if (variants[i] == null)
+            if (!IsVariantAllowed(variants[i]))
                 continue;
 
             totalWeight += GetVariantWeight(i);
@@ -83,7 +104,7 @@ public class SlotScript : MonoBehaviour
 
         for (int i = 0; i < variants.Length; i++)
         {
-            if (variants[i] == null)
+            if (!IsVariantAllowed(variants[i]))
                 continue;
 
             int weight = GetVariantWeight(i);
